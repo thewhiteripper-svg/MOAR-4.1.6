@@ -8,7 +8,7 @@ namespace DewardianDev.MOAR;
 /// </summary>
 public record ModMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "com.dewardiandev.moar.server";
+    public string ModGuid { get; init; } = "com.dewardiandev.moar";
 
     public string Name { get; init; } = "MOAR";
 
