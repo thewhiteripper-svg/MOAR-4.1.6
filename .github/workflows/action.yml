@@ -5,25 +5,28 @@ on: push
 jobs:
   tagged-release:
     name: "Tagged Release"
-    runs-on: "ubuntu-latest"
+    runs-on: "windows-latest"
     permissions:
       contents: write
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
       with:
         fetch-depth: 2
-    - name: Print package.json version (before)
-      id: versionstep
-      run: |
-        echo "version=$(jq -r .version package.json)" >> $GITHUB_OUTPUT
-      working-directory: ${{ github.workspace }}
-    - uses: "marvinpinto/action-automatic-releases@latest"
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
       with:
-        repo_token: "${{ secrets.GITHUB_TOKEN }}"
-        automatic_release_tag: ${{ steps.versionstep.outputs.version }}
-        title: "MOAR ${{ steps.versionstep.outputs.version }}"
+        dotnet-version: "10.x"
+    - name: Read mod version
+      id: versionstep
+      shell: bash
+      run: echo "version=$(grep -oPm1 '(?<=<Version>)[^<]+' DewardianDev-MOAR.csproj)" >> "$GITHUB_OUTPUT"
+    - name: Build server mod (Release)
+      shell: bash
+      run: dotnet build DewardianDev-MOAR.csproj -c Release -p:CopyToGame=false
+    - uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ steps.versionstep.outputs.version }}
+        name: "MOAR ${{ steps.versionstep.outputs.version }}"
         prerelease: false
         files: |
-          ./dist/*.zip
+          ./ReleaseZip/*.zip

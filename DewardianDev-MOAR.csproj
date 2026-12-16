@@ -1,0 +1,98 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DewardianDev.MOAR</RootNamespace>
+    <AssemblyName>MOAR</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Library</OutputType>
+    <LangVersion>Latest</LangVersion>
+
+    <!-- Keep in sync with ModMetadata -->
+    <ModAuthor>DewardianDev</ModAuthor>
+    <Version>4.0.0</Version>
+
+    <!--
+      Path to the SPT (Single Player Tushonka) installation root:
+      the folder containing SPT_Runtime\ and EscapeFromTarkov.exe.
+      Defaults to the standard layout: <SPT>\projects\MOAR
+      Override with: dotnet build -p:SptGamePath="D:\SPT"
+    -->
+    <SptGamePath Condition="'$(SptGamePath)' == ''">$(MSBuildProjectDirectory)\..\..</SptGamePath>
+    <SptRuntimePath>$(SptGamePath)\SPT_Runtime</SptRuntimePath>
+    <ModInstallPath>$(SptRuntimePath)\user\mods\$(ModAuthor)-$(AssemblyName)</ModInstallPath>
+
+    <OutputPath>bin\$(Configuration)\$(ProjectName)\$(AssemblyName)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <!-- Server assemblies are provided by the installed SPT 4.1.6 server;
+       they must not be copied next to the mod DLL. -->
+  <ItemGroup>
+    <Reference Include="SPTarkov.Server.Core">
+      <HintPath>$(SptRuntimePath)\SPTarkov.Server.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SPTarkov.Common">
+      <HintPath>$(SptRuntimePath)\SPTarkov.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SPTarkov.DI">
+      <HintPath>$(SptRuntimePath)\SPTarkov.DI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SemanticVersioning">
+      <HintPath>$(SptRuntimePath)\SemanticVersioning.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Mod configuration shipped inside the mod folder -->
+  <ItemGroup>
+    <Content Include="config\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>config\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
+  </ItemGroup>
+
+  <!-- Copy the built mod into the game install so it can be tested immediately.
+       Disable with -p:CopyToGame=false -->
+  <PropertyGroup>
+    <CopyToGame Condition="'$(CopyToGame)' == ''">true</CopyToGame>
+  </PropertyGroup>
+  <Target Name="CopyToGame" AfterTargets="Build" Condition="'$(CopyToGame)' == 'true' And Exists('$(SptRuntimePath)')">
+    <MakeDir Directories="$(ModInstallPath)" />
+    <ItemGroup>
+      <ModFiles Include="$(TargetDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModFiles)" DestinationFiles="@(ModFiles->'$(ModInstallPath)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Message Importance="High" Text="MOAR server mod copied to $(ModInstallPath)" />
+  </Target>
+
+  <!-- Release ZIP with the layout expected by mod installers:
+       SPT_Runtime/user/mods/DewardianDev-MOAR/... -->
+  <Target Name="ZipRelease" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <ReleaseDirectory>$(MSBuildProjectDirectory)\ReleaseZip\</ReleaseDirectory>
+      <ZipOutput>$(ReleaseDirectory)$(ModAuthor)-$(AssemblyName)-$(Version).zip</ZipOutput>
+      <ZipTempDir>$(IntermediateOutputPath)ReleaseZip\</ZipTempDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(ReleaseDirectory)" />
+    <RemoveDir Directories="$(ZipTempDir)" />
+    <MakeDir Directories="$(ZipTempDir)SPT_Runtime\user\mods\$(ModAuthor)-$(AssemblyName)" />
+    <ItemGroup>
+      <ReleaseFiles Include="$(TargetDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ReleaseFiles)" DestinationFiles="@(ReleaseFiles->'$(ZipTempDir)SPT_Runtime\user\mods\$(ModAuthor)-$(AssemblyName)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ZipDirectory SourceDirectory="$(ZipTempDir)" DestinationFile="$(ZipOutput)" Overwrite="true" />
+    <Message Importance="High" Text="Created release zip: $(ZipOutput)" />
+  </Target>
+
+</Project>

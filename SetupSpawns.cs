@@ -1,0 +1,315 @@
+using SPTarkov.Server.Core.Models.Eft.Common;
+using DewardianDev.MOAR.Config;
+using DewardianDev.MOAR.Spawning;
+
+namespace DewardianDev.MOAR;
+
+/// <summary>Port of SpawnZoneChanges/setupSpawn.ts (run once at server load).</summary>
+public partial class MoarService
+{
+    public void SetupSpawns()
+    {
+        lock (_lock)
+        {
+            SetupSpawnsLocked();
+        }
+    }
+
+    void SetupSpawnsLocked()
+    {
+        var indexedMapSpawns = new List<List<IndexedSpawn>>();
+
+        var locations = GetLocationList12();
+
+        for (var mapIndex = 0; mapIndex < Constants.OriginalMapList.Length; mapIndex++)
+        {
+            var map = Constants.OriginalMapList[mapIndex];
+            var configMap = Constants.ConfigLocations[mapIndex];
+            var baseLocation = locations[mapIndex].Base;
+            var mapConfig = MapConfig.TryGetValue(configMap, out var mc) ? mc : new MoarMapConfig();
+
+            var allSpawnParams = (baseLocation.SpawnPointParams ?? []).ToList();
+
+            var allZones = allSpawnParams
+                .Where(p => !string.IsNullOrEmpty(p.BotZoneName))
+                .Select(p => p.BotZoneName!)
+                .Distinct()
+                .ToList();
+            baseLocation.OpenZones = string.Join(",", allZones);
+
+            var bossSpawns = new List<SpawnPointParam>();
+            var scavSpawns = new List<SpawnPointParam>();
+            var sniperSpawns = new List<SpawnPointParam>();
+            var pmcSpawns = new List<SpawnPointParam>();
+
+            var isGZ = map.Contains("sandbox");
+
+            // The old JS shuffled the points before bucketing (kept for parity).
+            var shuffled = WaveBuilders.Shuffle(allSpawnParams.ToList());
+            foreach (var point in shuffled)
+            {
+                var categories = point.Categories ?? [];
+                var botZoneName = point.BotZoneName ?? "";
+
+                if (
+                    categories.Contains("Boss")
+                    || Constants.BossZoneList.Contains(botZoneName)
+                )
+                {
+                    bossSpawns.Add(point);
+                }
+                else if (
+                    botZoneName.ToLowerInvariant().Contains("snipe")
+                    || (map != "lighthouse" && (point.DelayToCanSpawnSec ?? 0) > 40)
+                )
+                {
+                    sniperSpawns.Add(point);
+                }
+                else if (
+                    !string.IsNullOrEmpty(point.Infiltration)
+                    || categories.Contains("Coop")
+                    // 0.16.9+ tags dedicated PMC-bot points with BotPmc; without
+                    // this they would be re-tagged as scav spawns below.
+                    || categories.Contains("BotPmc")
+                )
+                {
+                    pmcSpawns.Add(point);
+                }
+                else
+                {
+                    scavSpawns.Add(point);
+                }
+            }
+
+            // fix GZ
+            if (isGZ)
+            {
+                for (var i = 0; i < sniperSpawns.Count; i++)
+                {
+                    sniperSpawns[i].BotZoneName =
+                        i < 2
+                            ? (Random.Shared.Next(2) == 1
+                                ? "ZoneSandSnipeCenter"
+                                : "ZoneSandSnipeCenter2")
+                            : new[] { "ZoneSandSnipeCenter", "ZoneSandSnipeCenter2" }[i % 2];
+                }
+            }
+
+            if (Advanced.ActivateSpawnCullingOnServerStart)
+            {
+                CustomScavSpawns[map] = SpawnZoneUtils.RemoveClosestSpawnsFromCustomBots(
+                    CustomScavSpawns,
+                    map,
+                    mapConfig,
+                    m => logger.Info(m)
+                );
+                CustomPmcSpawns[map] = SpawnZoneUtils.RemoveClosestSpawnsFromCustomBots(
+                    CustomPmcSpawns,
+                    map,
+                    mapConfig,
+                    m => logger.Info(m)
+                );
+                CustomPlayerSpawns[map] =
+                    SpawnZoneUtils.RemoveClosestSpawnsFromCustomBots(
+                        CustomPlayerSpawns,
+                        map,
+                        mapConfig,
+                        m => logger.Info(m)
+                    );
+                CustomSniperSpawns[map] = SpawnZoneUtils.RemoveClosestSpawnsFromCustomBots(
+                    CustomSniperSpawns,
+                    map,
+                    mapConfig,
+                    m => logger.Info(m)
+                );
+            }
+
+            var limit = mapConfig.SpawnMinDistance;
+
+            var playerSpawns = SpawnZoneUtils.BuildCustomPlayerSpawnPoints(
+                map,
+                allSpawnParams,
+                CustomPlayerSpawns,
+                cloner,
+                BaseConfig.Debug,
+                m => logger.Info(m)
+            );
+            playerSpawns = SpawnZoneUtils.CleanClosest(
+                playerSpawns,
+                map,
+                mapConfig.MapCullingNearPointValuePlayer,
+                BaseConfig.Debug,
+                m => logger.Info(m)
+            );
+
+            scavSpawns = SpawnZoneUtils.CleanClosest(
+                    SpawnZoneUtils.AddCustomBotSpawnPoints(
+                        scavSpawns,
+                        map,
+                        CustomScavSpawns,
+                        BaseConfig.Debug,
+                        m => logger.Info(m)
+                    ),
+                    map,
+                    mapConfig.MapCullingNearPointValueScav,
+                    BaseConfig.Debug,
+                    m => logger.Info(m)
+                )
+                .Select(point =>
+                {
+                    if ((point.ColliderParams?.Properties?.Radius ?? 0) < limit)
+                    {
+                        if (point.ColliderParams?.Properties != null)
+                        {
+                            point.ColliderParams.Properties.Radius = limit;
+                        }
+                    }
+
+                    return point.Categories?.Any() == true
+                        ? Retag(
+                            point,
+                            BotZoneName: isGZ ? "ZoneSandbox" : point.BotZoneName,
+                            Categories: ["Bot"],
+                            Sides: ["Savage"],
+                            CorePointId: 1
+                        )
+                        : point;
+                })
+                .ToList();
+
+            pmcSpawns = SpawnZoneUtils.CleanClosest(
+                    SpawnZoneUtils.AddCustomPmcSpawnPoints(
+                        pmcSpawns,
+                        map,
+                        CustomPmcSpawns,
+                        BaseConfig.Debug,
+                        m => logger.Info(m)
+                    ),
+                    map,
+                    mapConfig.MapCullingNearPointValuePmc,
+                    BaseConfig.Debug,
+                    m => logger.Info(m)
+                )
+                .Select(point =>
+                {
+                    if ((point.ColliderParams?.Properties?.Radius ?? 0) < limit)
+                    {
+                        if (point.ColliderParams?.Properties != null)
+                        {
+                            point.ColliderParams.Properties.Radius = limit;
+                        }
+                    }
+
+                    return point.Categories?.Any() == true
+                        ? Retag(
+                            point,
+                            BotZoneName: isGZ
+                                ? "ZoneSandbox"
+                                : SpawnZoneUtils.GetClosestZone(
+                                    scavSpawns,
+                                    point.Position?.X ?? 0,
+                                    point.Position?.Y ?? 0,
+                                    point.Position?.Z ?? 0,
+                                    BaseConfig.Debug
+                                ),
+                            // BotPmc is required in 0.16.9: BotBossSpawn only
+                            // allows pmcBEAR/pmcUSEC waves in zones that have a
+                            // BotPmc-category marker, and GetPmcSpawnPoints
+                            // filters points on BotPmc. Coop-only (the 3.x
+                            // retag) leaves AvailableZonesPmc empty.
+                            Categories:
+                            [
+                                "BotPmc",
+                                "Coop",
+                                Random.Shared.Next(2) == 1 ? "Group" : "Opposite",
+                            ],
+                            // Sides must include Savage: BotBossSpawn creates
+                            // every wave with EPlayerSide.Savage, and
+                            // GetPmcSpawnPoints filters points by
+                            // IsValid(creationData.Side) == Sides.Any(Savage).
+                            // Vanilla BotPmc points are Sides ["Savage"];
+                            // ["Pmc"] (coop player points) filters out every
+                            // MOAR PMC point.
+                            Sides: ["Savage"],
+                            // Keep the point's authored CorePointId: 0.16.9
+                            // BotOwner.StartCorePoint is resolved via
+                            // AICorePointsHolder.GetCorePoint(CorePointId) and
+                            // cover search dereferences it
+                            // (BotCoverSearchInfo.ConnectionGroupId), so an
+                            // unmatched id (the 0 carried by Coop/player
+                            // points) NREs the PMC brain layer and freezes
+                            // the bot. Fall back to 1 (the scav convention)
+                            // when the source point has no valid id.
+                            CorePointId: point.CorePointId is > 0
+                                ? point.CorePointId.Value
+                                : 1
+                        )
+                        : point;
+                })
+                .ToList();
+
+            sniperSpawns = SpawnZoneUtils.AddCustomSniperSpawnPoints(
+                sniperSpawns,
+                map,
+                CustomSniperSpawns,
+                BaseConfig.Debug,
+                m => logger.Info(m)
+            );
+
+            var indexed = new List<IndexedSpawn>();
+            indexed.AddRange(sniperSpawns.Select(p => new IndexedSpawn(p, "sniper")));
+            indexed.AddRange(bossSpawns.Select(p => new IndexedSpawn(p, "boss")));
+            indexed.AddRange(scavSpawns.Select(p => new IndexedSpawn(p, "scav")));
+            indexed.AddRange(pmcSpawns.Select(p => new IndexedSpawn(p, "pmc")));
+            indexed.AddRange(playerSpawns.Select(p => new IndexedSpawn(p, "player")));
+            indexedMapSpawns.Add(indexed);
+
+            if (Advanced.ShowMapCullingDebug)
+            {
+                logger.Info(
+                    $"[MOAR] sniperSpawns {sniperSpawns.Count} bossSpawns {bossSpawns.Count} "
+                        + $"scavSpawns {scavSpawns.Count} pmcSpawns {pmcSpawns.Count} "
+                        + $"playerSpawns {playerSpawns.Count} {map}"
+                );
+            }
+
+            baseLocation.SpawnPointParams = indexed.Select(s => s.Point).ToList();
+
+            var listToAddToOpenZones = baseLocation.SpawnPointParams
+                .Where(p => !string.IsNullOrEmpty(p.BotZoneName))
+                .Select(p => p.BotZoneName!)
+                .Distinct()
+                .ToList();
+            baseLocation.OpenZones = string.Join(",", listToAddToOpenZones);
+        }
+
+        if (Advanced.ActivateSpawnCullingOnServerStart)
+        {
+            SpawnStore.UpdateAllBotSpawns(CustomPlayerSpawns, "playerSpawns", ModFolder, logger);
+            SpawnStore.UpdateAllBotSpawns(CustomPmcSpawns, "pmcSpawns", ModFolder, logger);
+            SpawnStore.UpdateAllBotSpawns(CustomScavSpawns, "scavSpawns", ModFolder, logger);
+            SpawnStore.UpdateAllBotSpawns(CustomSniperSpawns, "sniperSpawns", ModFolder, logger);
+        }
+
+        IndexedMapSpawns = indexedMapSpawns;
+    }
+
+    /// <summary>
+    /// Equivalent of the old JS `{ ...point, BotZoneName, Categories, Sides, CorePointId }`
+    /// spread: mutates and returns the same point (points are per-bucket clones/single-use).
+    /// </summary>
+    static SpawnPointParam Retag(
+        SpawnPointParam point,
+        string? BotZoneName,
+        string[] Categories,
+        string[] Sides,
+        int CorePointId
+    )
+    {
+        point.BotZoneName = BotZoneName;
+        point.Categories = Categories;
+        point.Sides = Sides;
+        point.CorePointId = CorePointId;
+        return point;
+    }
+}
