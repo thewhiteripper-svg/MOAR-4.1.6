@@ -126,6 +126,39 @@ public partial class MoarService
 
             var limit = mapConfig.SpawnMinDistance;
 
+            // Fallback zone reference for maps whose scav bucket carries no
+            // zone names. Streets is the extreme case: every zoned vanilla
+            // point is boss- or sniper-classified (184 Player,Bot,Boss points
+            // + 13 ZoneSnipe* Bot points), so the scav bucket is empty and
+            // GetClosestZone(scavSpawns, ...) returns "" for every PMC point.
+            // A BotPmc point with BotZoneName "" is useless on the client:
+            // backend-created markers only join a BotZone (and thus count for
+            // AvailableZonesPmc / GetPmcSpawnPoints) when the name is
+            // non-empty, so PMC waves found no zones and never spawned.
+            // Boss-area points keep their vanilla zone names on every map.
+            var zonedReferenceSpawns = bossSpawns
+                .Where(p =>
+                    !string.IsNullOrEmpty(p.BotZoneName)
+                    && !p.BotZoneName!.ToLowerInvariant().Contains("snipe")
+                )
+                .ToList();
+
+            string ZoneOrFallback(string? primaryZone, SpawnPointParam point)
+            {
+                if (!string.IsNullOrEmpty(primaryZone))
+                {
+                    return primaryZone!;
+                }
+
+                return SpawnZoneUtils.GetClosestZone(
+                    zonedReferenceSpawns,
+                    point.Position?.X ?? 0,
+                    point.Position?.Y ?? 0,
+                    point.Position?.Z ?? 0,
+                    BaseConfig.Debug
+                );
+            }
+
             var playerSpawns = SpawnZoneUtils.BuildCustomPlayerSpawnPoints(
                 map,
                 allSpawnParams,
@@ -168,7 +201,12 @@ public partial class MoarService
                     return point.Categories?.Any() == true
                         ? Retag(
                             point,
-                            BotZoneName: isGZ ? "ZoneSandbox" : point.BotZoneName,
+                            // ZoneOrFallback: maps with an empty/unnamed scav
+                            // bucket (Streets) would otherwise leave scav
+                            // points zoneless and orphaned on the client.
+                            BotZoneName: isGZ
+                                ? "ZoneSandbox"
+                                : ZoneOrFallback(point.BotZoneName, point),
                             Categories: ["Bot"],
                             Sides: ["Savage"],
                             CorePointId: 1
@@ -203,14 +241,21 @@ public partial class MoarService
                     return point.Categories?.Any() == true
                         ? Retag(
                             point,
+                            // ZoneOrFallback: when the scav bucket has no
+                            // zone names (Streets), GetClosestZone returns
+                            // "" and the point would never join a BotZone on
+                            // the client (see zonedReferenceSpawns above).
                             BotZoneName: isGZ
                                 ? "ZoneSandbox"
-                                : SpawnZoneUtils.GetClosestZone(
-                                    scavSpawns,
-                                    point.Position?.X ?? 0,
-                                    point.Position?.Y ?? 0,
-                                    point.Position?.Z ?? 0,
-                                    BaseConfig.Debug
+                                : ZoneOrFallback(
+                                    SpawnZoneUtils.GetClosestZone(
+                                        scavSpawns,
+                                        point.Position?.X ?? 0,
+                                        point.Position?.Y ?? 0,
+                                        point.Position?.Z ?? 0,
+                                        BaseConfig.Debug
+                                    ),
+                                    point
                                 ),
                             // BotPmc is required in 0.16.9: BotBossSpawn only
                             // allows pmcBEAR/pmcUSEC waves in zones that have a
