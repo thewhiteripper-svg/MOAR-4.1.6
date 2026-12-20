@@ -19,16 +19,39 @@ public partial class MoarService
     {
         var indexedMapSpawns = new List<List<IndexedSpawn>>();
 
-        var locations = GetLocationList12();
+        var locations = GetManagedLocations();
 
         for (var mapIndex = 0; mapIndex < Constants.OriginalMapList.Length; mapIndex++)
         {
             var map = Constants.OriginalMapList[mapIndex];
             var configMap = Constants.ConfigLocations[mapIndex];
+
+            // GetManagedLocations() skips maps missing from the location table,
+            // which would misalign the positional indexing below. Guard the
+            // last-index case (labyrinth is appended last) so a missing map
+            // logs an error instead of throwing and losing every map.
+            if (mapIndex >= locations.Count)
+            {
+                logger.Error(
+                    $"[MOAR] No location in table for {map} (index {mapIndex}); skipping remaining maps"
+                );
+                break;
+            }
+
             var baseLocation = locations[mapIndex].Base;
             var mapConfig = MapConfig.TryGetValue(configMap, out var mc) ? mc : new MoarMapConfig();
 
             var allSpawnParams = (baseLocation.SpawnPointParams ?? []).ToList();
+
+            // The map's declared spawn zones, captured before OpenZones is
+            // overwritten below. Last-resort zone for maps whose vanilla
+            // points carry no zone names at all (labyrinth: every point has
+            // BotZoneName "" and OpenZones is its single scene zone).
+            var fallbackZone =
+                (baseLocation.OpenZones ?? "")
+                    .Split(',')
+                    .Select(z => z.Trim())
+                    .FirstOrDefault(z => z.Length > 0) ?? "";
 
             var allZones = allSpawnParams
                 .Where(p => !string.IsNullOrEmpty(p.BotZoneName))
@@ -136,6 +159,10 @@ public partial class MoarService
             // AvailableZonesPmc / GetPmcSpawnPoints) when the name is
             // non-empty, so PMC waves found no zones and never spawned.
             // Boss-area points keep their vanilla zone names on every map.
+            // Labyrinth goes one step further: no vanilla point carries a
+            // zone name (all ""), so this reference bucket is empty too and
+            // ZoneOrFallback falls back to the map's declared OpenZones
+            // (captured above as fallbackZone).
             var zonedReferenceSpawns = bossSpawns
                 .Where(p =>
                     !string.IsNullOrEmpty(p.BotZoneName)
@@ -150,13 +177,14 @@ public partial class MoarService
                     return primaryZone!;
                 }
 
-                return SpawnZoneUtils.GetClosestZone(
+                var nearest = SpawnZoneUtils.GetClosestZone(
                     zonedReferenceSpawns,
                     point.Position?.X ?? 0,
                     point.Position?.Y ?? 0,
                     point.Position?.Z ?? 0,
                     BaseConfig.Debug
                 );
+                return !string.IsNullOrEmpty(nearest) ? nearest : fallbackZone;
             }
 
             var playerSpawns = SpawnZoneUtils.BuildCustomPlayerSpawnPoints(

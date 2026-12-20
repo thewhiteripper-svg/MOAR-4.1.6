@@ -25,6 +25,12 @@ public static class Constants
         "woods",
         "gzLow",
         "gzHigh",
+        // Labyrinth (13th, appended last so index alignment with the other
+        // maps is preserved if it is ever missing from the location table).
+        // MOAR only adds PMC spawn points/waves here; its curated boss
+        // arena (boss waves, caps, hostility) is left vanilla — see the
+        // skip guards in BuildBossWaves / BuildWaves.
+        "labyrinth",
     ];
 
     /// <summary>Location ids in the database (LocationTable keys), by map index.</summary>
@@ -42,6 +48,7 @@ public static class Constants
         "woods",
         "sandbox",
         "sandbox_high",
+        "labyrinth",
     ];
 
     /// <summary>Vanilla escape time limit (minutes) per map, by config key.</summary>
@@ -59,6 +66,7 @@ public static class Constants
         ["woods"] = 40,
         ["gzLow"] = 35,
         ["gzHigh"] = 35,
+        ["labyrinth"] = 40,
     };
 
     /// <summary>Boss-area spawn zones forced into the boss bucket during classification.</summary>

@@ -22,8 +22,14 @@ public partial class MoarService
             var bossBase = bases[index];
             var mapConfig = MapConfig.TryGetValue(map, out var mc) ? mc : new MoarMapConfig();
 
-            bossBase.BotLocationModifier.AdditionalHostilitySettings =
-                Constants.DefaultHostility();
+            // Labyrinth keeps its vanilla hostility table: it already lists
+            // pmcBEAR/pmcUSEC against its bosses, and its curated arena
+            // behaviour must not be overwritten (see BuildBossWaves guards).
+            if (map != "labyrinth")
+            {
+                bossBase.BotLocationModifier.AdditionalHostilitySettings =
+                    Constants.DefaultHostility();
+            }
 
             var playerSpawn = PlayerSpawnByMap[index];
             var (x, y, z) = playerSpawn?.Position.HasValue == true
@@ -156,6 +162,16 @@ public partial class MoarService
         for (var index = 0; index < bases.Count; index++)
         {
             var map = Constants.ConfigLocations[index];
+
+            // Labyrinth has no scav/sniper buckets in vanilla (only boss and
+            // player points) and its bot caps/waves are curated for the boss
+            // arena (BotMax 30, MaxBotPerZone 4). Leave it fully vanilla;
+            // MOAR only adds PMC waves there (BuildPmcs above).
+            if (map == "labyrinth")
+            {
+                continue;
+            }
+
             var bossBase = bases[index];
             var mapConfig = MapConfig.TryGetValue(map, out var mc) ? mc : new MoarMapConfig();
 

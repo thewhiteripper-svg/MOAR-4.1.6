@@ -119,8 +119,8 @@ public partial class MoarService(
 
     public string Serialize<T>(T value) => jsonUtil.Serialize(value) ?? "null";
 
-    /// <summary>Locations in OriginalMapList order (the 12 maps MOAR manages).</summary>
-    public List<Location> GetLocationList12()
+    /// <summary>Locations in OriginalMapList order (the maps MOAR manages).</summary>
+    public List<Location> GetManagedLocations()
     {
         var locations = locationTable.GetDictionary();
         var result = new List<Location>();
@@ -300,7 +300,7 @@ public partial class MoarService(
                 )
         );
 
-        var locationList = GetLocationList12();
+        var locationList = GetManagedLocations();
         var bases = locationList.Select(l => l.Base).ToList();
 
         // Snapshot the (post-SetupSpawns) bases on first run, restore on later runs.
@@ -312,6 +312,31 @@ public partial class MoarService(
         {
             for (var i = 0; i < locationList.Count; i++)
             {
+                // Labyrinth's base is owned by the Enable Labyrinth mod
+                // (acidphantasm-enablelabyrinth), whose OnLoad runs after
+                // MOAR's first snapshot: it sets Enabled=true and rewrites
+                // the exfils. A full snapshot restore would revert those
+                // (Enabled=false => the map vanishes from the raid menu,
+                // and the client's startup setPreset/setOverrideConfig
+                // calls rebuild waves immediately). Keep the live base
+                // object and reset only the fields MOAR itself rewrites
+                // during a rebuild (spawn points via UpdateSpawnLocations,
+                // boss waves via BuildPmcs/smoothing, escape-time overrides).
+                if (Constants.ConfigLocations[i] == "labyrinth")
+                {
+                    var live = locationList[i].Base!;
+                    var snapshot = _locationsBaseSnapshot[i];
+                    live.SpawnPointParams =
+                        cloner.Clone(snapshot.SpawnPointParams) ?? [];
+                    live.BossLocationSpawn =
+                        cloner.Clone(snapshot.BossLocationSpawn) ?? [];
+                    live.EscapeTimeLimit = snapshot.EscapeTimeLimit;
+                    live.EscapeTimeLimitCoop = snapshot.EscapeTimeLimitCoop;
+                    live.EscapeTimeLimitPVE = snapshot.EscapeTimeLimitPVE;
+                    live.ExitAccessTime = snapshot.ExitAccessTime;
+                    continue;
+                }
+
                 locationList[i].Base = cloner.Clone(_locationsBaseSnapshot[i])!;
                 bases[i] = locationList[i].Base;
             }

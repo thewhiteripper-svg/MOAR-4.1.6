@@ -181,5 +181,17 @@
     "pmcWaveCount": 12,
     "scavWaveCount": 18,
     "zombieWaveCount": 9
+  },
+  "labyrinth": {
+    "sniperQuantity": 0,
+    "initialSpawnDelay": 15,
+    "smoothingDistribution": 0.9,
+    "mapCullingNearPointValuePlayer": 3,
+    "mapCullingNearPointValuePmc": 3,
+    "mapCullingNearPointValueScav": 2,
+    "spawnMinDistance": 15,
+    "pmcWaveCount": 6,
+    "scavWaveCount": 0,
+    "zombieWaveCount": 0
   }
 }

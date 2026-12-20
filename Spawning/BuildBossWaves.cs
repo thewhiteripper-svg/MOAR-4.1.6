@@ -78,6 +78,16 @@ public partial class MoarService
                 continue;
             }
 
+            // Labyrinth is a curated boss arena whose vanilla boss table
+            // already works (bossTagillaAgro/bossKillaAgro/helpers with
+            // trigger-based helper waves). MOAR's chance rolls, performance
+            // tweaks and pool filtering must not touch it; only PMC waves
+            // are added there (BuildPmcs).
+            if (Constants.ConfigLocations[indx] == "labyrinth")
+            {
+                continue;
+            }
+
             locationBase.BossLocationSpawn = (locationBase.BossLocationSpawn ?? [])
                 .Where(boss => boss.BossName == null || !Constants.BossesToRemoveFromPool.Contains(boss.BossName))
                 .ToList();
@@ -184,6 +194,12 @@ public partial class MoarService
 
             for (var key = 0; key < bases.Count; key++)
             {
+                // No boss invasions into the labyrinth arena (see above).
+                if (Constants.ConfigLocations[key] == "labyrinth")
+                {
+                    continue;
+                }
+
                 var duplicateBosses = bases[key]
                     .BossLocationSpawn.Where(b => b.BossName != null && bossList.Contains(b.BossName))
                     .Select(b => b.BossName!)
@@ -218,6 +234,13 @@ public partial class MoarService
         for (var index = 0; index < bases.Count; index++)
         {
             var mapName = Constants.ConfigLocations[index];
+
+            // Labyrinth boss chances stay vanilla (see first loop above).
+            if (mapName == "labyrinth")
+            {
+                continue;
+            }
+
             var bossBase = bases[index];
             var mapBossConfig = BossConfig.TryGetValue(mapName, out var mbc)
                 ? new Dictionary<string, JsonElement>(mbc)
