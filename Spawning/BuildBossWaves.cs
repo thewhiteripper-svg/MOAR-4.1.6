@@ -42,7 +42,7 @@ public partial class MoarService
                 boss.IsRandomTimeSpawn = false;
                 // Old JS: Math.floor(Math.random() * 50 * max) with max = EscapeTimeLimit (minutes).
                 boss.Time = Math.Floor(
-                    Random.Shared.NextDouble() * 50 * (owner.EscapeTimeLimit ?? 0)
+                    Random.Shared.NextDouble() * 50 * owner.EscapeTimeLimit
                 );
                 break;
         }

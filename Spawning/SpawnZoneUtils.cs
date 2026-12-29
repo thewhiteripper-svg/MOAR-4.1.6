@@ -33,9 +33,7 @@ public static class SpawnZoneUtils
         GetDistance(a.X, a.Y, a.Z, b.X, b.Y, b.Z);
 
     static double DistTo(SpawnPointParam p, double mX, double mY, double mZ) =>
-        p.Position.HasValue
-            ? GetDistance(p.Position.Value.X, p.Position.Value.Y, p.Position.Value.Z, mX, mY, mZ)
-            : double.MaxValue;
+        GetDistance(p.Position.X, p.Position.Y, p.Position.Z, mX, mY, mZ);
 
     /// <summary>
     /// Sorts spawn points by distance from (mX, mY, mZ), optionally culling the
@@ -153,28 +151,20 @@ public static class SpawnZoneUtils
         foreach (var point in spawnPointParams)
         {
             var result = true;
-            if (point.Position.HasValue)
+            var (x, y, z) = (point.Position.X, point.Position.Y, point.Position.Z);
+            result = !spawnPointParams.Any(other =>
             {
-                var (x, y, z) = (point.Position.Value.X, point.Position.Value.Y, point.Position.Value.Z);
-                result = !spawnPointParams.Any(other =>
-                {
-                    if (!other.Position.HasValue)
-                    {
-                        return false;
-                    }
-
-                    var dist = GetDistance(
-                        x,
-                        y,
-                        z,
-                        other.Position.Value.X,
-                        other.Position.Value.Y,
-                        other.Position.Value.Z
-                    );
-                    var otherId = other.Id ?? "";
-                    return mapCullingNearPointValue > dist && dist != 0 && !okayList.Contains(otherId);
-                });
-            }
+                var dist = GetDistance(
+                    x,
+                    y,
+                    z,
+                    other.Position.X,
+                    other.Position.Y,
+                    other.Position.Z
+                );
+                var otherId = other.Id ?? "";
+                return mapCullingNearPointValue > dist && dist != 0 && !okayList.Contains(otherId);
+            });
 
             if (!result)
             {
@@ -245,14 +235,14 @@ public static class SpawnZoneUtils
         foreach (var p in points)
         {
             var pos = p.Position;
-            if (p.CorePointId is not > 0 || pos == null)
+            if (p.CorePointId is not > 0)
             {
                 continue;
             }
 
-            var dx = pos.Value.X - x;
-            var dy = pos.Value.Y - y;
-            var dz = pos.Value.Z - z;
+            var dx = pos.X - x;
+            var dy = pos.Y - y;
+            var dz = pos.Z - z;
             var dist = dx * dx + dy * dy + dz * dz;
             if (dist < bestDist)
             {
@@ -410,11 +400,8 @@ public static class SpawnZoneUtils
                     clone.ColliderParams.Properties.Radius = 1;
                 }
 
-                if (clone.Position.HasValue)
-                {
-                    var p = clone.Position.Value;
-                    clone.Position = new Vector3(p.X, p.Y + 0.5f, p.Z);
-                }
+                var p = clone.Position;
+                clone.Position = new Vector3(p.X, p.Y + 0.5f, p.Z);
 
                 clone.BotZoneName = "";
                 clone.Id = UuidV4();
@@ -439,7 +426,7 @@ public static class SpawnZoneUtils
             var selectedInfil = "";
             foreach (var p in playerOnlySpawns)
             {
-                if (string.IsNullOrEmpty(p.Infiltration) || !p.Position.HasValue)
+                if (string.IsNullOrEmpty(p.Infiltration))
                 {
                     continue;
                 }
@@ -448,9 +435,9 @@ public static class SpawnZoneUtils
                     x,
                     y,
                     z,
-                    p.Position.Value.X,
-                    p.Position.Value.Y,
-                    p.Position.Value.Z
+                    p.Position.X,
+                    p.Position.Y,
+                    p.Position.Z
                 );
                 if (dist < closest)
                 {

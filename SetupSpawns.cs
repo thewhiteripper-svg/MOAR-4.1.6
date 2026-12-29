@@ -83,7 +83,7 @@ public partial class MoarService
                 }
                 else if (
                     botZoneName.ToLowerInvariant().Contains("snipe")
-                    || (map != "lighthouse" && (point.DelayToCanSpawnSec ?? 0) > 40)
+                    || (map != "lighthouse" && point.DelayToCanSpawnSec > 40)
                 )
                 {
                     sniperSpawns.Add(point);
@@ -179,9 +179,9 @@ public partial class MoarService
 
                 var nearest = SpawnZoneUtils.GetClosestZone(
                     zonedReferenceSpawns,
-                    point.Position?.X ?? 0,
-                    point.Position?.Y ?? 0,
-                    point.Position?.Z ?? 0,
+                    point.Position.X,
+                    point.Position.Y,
+                    point.Position.Z,
                     BaseConfig.Debug
                 );
                 return !string.IsNullOrEmpty(nearest) ? nearest : fallbackZone;
@@ -278,9 +278,9 @@ public partial class MoarService
                                 : ZoneOrFallback(
                                     SpawnZoneUtils.GetClosestZone(
                                         scavSpawns,
-                                        point.Position?.X ?? 0,
-                                        point.Position?.Y ?? 0,
-                                        point.Position?.Z ?? 0,
+                                        point.Position.X,
+                                        point.Position.Y,
+                                        point.Position.Z,
                                         BaseConfig.Debug
                                     ),
                                     point

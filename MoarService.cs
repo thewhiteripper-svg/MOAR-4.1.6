@@ -26,7 +26,6 @@ public partial class MoarService(
     LocationTable locationTable,
     BotTable botTable,
     BotConfig botConfig,
-    PmcConfig pmcConfig,
     LocationConfig locationConfig,
     ICloner cloner,
     JsonUtil jsonUtil,
@@ -342,11 +341,10 @@ public partial class MoarService(
             }
         }
 
-        pmcConfig.RemoveExistingPmcWaves = true;
-        foreach (var key in pmcConfig.CustomPmcWaves.Keys.ToList())
-        {
-            pmcConfig.CustomPmcWaves[key] = [];
-        }
+        // SPT 5.0 dropped PmcConfig.RemoveExistingPmcWaves/CustomPmcWaves and no
+        // longer injects SPT's own PMC waves; the map's vanilla PMC waves live in
+        // its base BossLocationSpawn and BuildPmcs prepends MOAR's on top.
+        // (This matches the 4.1 behavior where MOAR emptied CustomPmcWaves.)
 
         if (config.StartingPmcs && (!config.RandomSpawns || config.SpawnSmoothing))
         {
@@ -409,7 +407,7 @@ public partial class MoarService(
             var playerSpawn = WaveBuilders.GetRandomInArray(playerSpawns).Point;
             PlayerSpawnByMap[index] = playerSpawn;
 
-            var pos = playerSpawn.Position ?? new Vector3(0, 0, 0);
+            var pos = playerSpawn.Position;
             var sorted = SpawnZoneUtils.GetSortedIndexedSpawnList(
                 mapSpawns,
                 pos.X,
@@ -468,7 +466,6 @@ public partial class MoarService(
     protected LocationTable LocationTable => locationTable;
     protected BotTable BotTable => botTable;
     protected BotConfig BotCfg => botConfig;
-    protected PmcConfig PmcCfg => pmcConfig;
     public ISptLogger<MoarService> Logger => logger;
 
     /// <summary>Preset list for /moar/getPresets (same order as the old TS route).</summary>

@@ -32,11 +32,11 @@ public partial class MoarService
             }
 
             var playerSpawn = PlayerSpawnByMap[index];
-            var (x, y, z) = playerSpawn?.Position.HasValue == true
+            var (x, y, z) = playerSpawn is not null
                 ? (
-                    playerSpawn.Position.Value.X,
-                    playerSpawn.Position.Value.Y,
-                    playerSpawn.Position.Value.Z
+                    playerSpawn.Position.X,
+                    playerSpawn.Position.Y,
+                    playerSpawn.Position.Z
                 )
                 : (0f, 0f, 0f);
 
@@ -64,7 +64,7 @@ public partial class MoarService
                 WaveBuilders.Shuffle(pmcZones);
             }
 
-            var escapeTimeLimit = bossBase.EscapeTimeLimit ?? 0;
+            var escapeTimeLimit = bossBase.EscapeTimeLimit;
             var escapeTimeLimitRatio = WaveBuilders.RoundJs(
                 escapeTimeLimit / Constants.DefaultEscapeTimes[map]
             );
@@ -190,15 +190,15 @@ public partial class MoarService
 
             bossBase.BotStartPlayer = 0;
 
-            var escapeTimeLimit = bossBase.EscapeTimeLimit ?? 0;
-            if ((bossBase.BotStop ?? 0) < escapeTimeLimit * 60)
+            var escapeTimeLimit = bossBase.EscapeTimeLimit;
+            if (bossBase.BotStop < escapeTimeLimit * 60)
             {
                 bossBase.BotStop = (int)(escapeTimeLimit * 60);
             }
 
             if (mapConfig.EscapeTimeLimit.HasValue)
             {
-                bossBase.EscapeTimeLimit = mapConfig.EscapeTimeLimit;
+                bossBase.EscapeTimeLimit = mapConfig.EscapeTimeLimit.Value;
                 bossBase.ExitAccessTime = (int)mapConfig.EscapeTimeLimit.Value + 1;
                 escapeTimeLimit = mapConfig.EscapeTimeLimit.Value;
             }
@@ -219,11 +219,11 @@ public partial class MoarService
             }
 
             var playerSpawn = PlayerSpawnByMap[index];
-            var (x, y, z) = playerSpawn?.Position.HasValue == true
+            var (x, y, z) = playerSpawn is not null
                 ? (
-                    playerSpawn.Position.Value.X,
-                    playerSpawn.Position.Value.Y,
-                    playerSpawn.Position.Value.Z
+                    playerSpawn.Position.X,
+                    playerSpawn.Position.Y,
+                    playerSpawn.Position.Z
                 )
                 : (0f, 0f, 0f);
 
@@ -396,7 +396,7 @@ public partial class MoarService
                 return;
             }
 
-            var escapeTimeLimit = bossBase.EscapeTimeLimit ?? 0;
+            var escapeTimeLimit = bossBase.EscapeTimeLimit;
             var escapeTimeLimitRatio = WaveBuilders.RoundJs(
                 escapeTimeLimit / Constants.DefaultEscapeTimes[map]
             );

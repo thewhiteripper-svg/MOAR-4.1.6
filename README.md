@@ -1,9 +1,9 @@
 # **[DewardianDevs's MOAR](https://hub.sp-tarkov.com/files/file/1059-moar-bagels-ultra-lite-spawn-mod/#overview) - The lite spawn mod**
 
-Server mod for **SPT 4.1.x (Single Player Tushonka) / EFT 0.16.9**, ported from the
+Server mod for **SPT 5.0.x (Single Player Tushonka) / EFT 1.3.5**, ported from the
 SPT 3.11 TypeScript mod. The old TypeScript sources are kept under
 [`legacy/spt-3.11/`](legacy/spt-3.11) for reference; the 3.x mods cannot run on
-the 4.x C# server.
+the C# server.
 
 MOAR replaces the vanilla wave system with its own:
 
@@ -19,13 +19,13 @@ MOAR replaces the vanilla wave system with its own:
 
 1. Copy `DewardianDev-MOAR` into `SPT_Runtime/user/mods/` (the folder must
    contain `MOAR.dll` and the `config/` folder).
-2. Install the client plugin `MOAR.dll` from the separate **MOAR-Client**
-   project into `BepInEx/plugins/` — it provides the in-game settings menu
-   (F1 / ConfigurationManager) and spawn-point editing hotkeys.
+2. Install the client plugin from the separate **MOAR-Client**
+   project into `BepInEx/plugins/MOAR/` (BepInEx 6 / IL2CPP) — it provides the
+   in-game settings menu (ConfigurationManager) and spawn-point editing hotkeys.
 3. Optionally edit `config/config.json` (and friends) in the server mod folder.
 4. Start the server, then the game.
 
-There is no `order.json` in SPT 4.x; load order is handled by the server.
+There is no `order.json` in SPT; load order is handled by the server.
 
 ## Configuration
 
@@ -45,7 +45,7 @@ config file values are the defaults used when the client has not overridden them
 
 ## Building the server mod
 
-Requires the .NET 10 SDK and an SPT 4.1.6 install (the project references the
+Requires the .NET 10 SDK and an SPT 5.0 install (the project references the
 server assemblies in `SPT_Runtime/` directly).
 
 ```powershell
@@ -61,5 +61,5 @@ dotnet build -c Release
 
 ## Building the client plugin
 
-See the separate `MOAR-Client` solution (BepInEx, net472). Building it copies
-`MOAR.dll` into `BepInEx/plugins/`.
+See the separate `MOAR-Client` solution (BepInEx 6 / IL2CPP, net10.0). Building
+it copies `MOAR.dll` into `BepInEx/plugins/MOAR/`.

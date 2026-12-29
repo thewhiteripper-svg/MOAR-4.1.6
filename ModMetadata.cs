@@ -16,9 +16,9 @@ public record ModMetadata : IModMetadata
 
     public List<string>? Contributors { get; init; }
 
-    public SemanticVersioning.Version Version { get; init; } = new("4.0.3");
+    public SemanticVersioning.Version Version { get; init; } = new("5.0.0");
 
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.6");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
 
     public List<string>? Incompatibilities { get; init; }
 

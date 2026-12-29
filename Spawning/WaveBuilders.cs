@@ -296,7 +296,7 @@ public static class WaveBuilders
         for (var index = 0; index < locationBases.Count; index++)
         {
             var map = Constants.ConfigLocations[index];
-            var escapeLimit = locationBases[index].EscapeTimeLimit ?? 0;
+            var escapeLimit = locationBases[index].EscapeTimeLimit;
             var defaultLimit = Constants.DefaultEscapeTimes[map];
             var over = mapConfig.TryGetValue(map, out var mc) ? mc.EscapeTimeLimitOverride : null;
 
