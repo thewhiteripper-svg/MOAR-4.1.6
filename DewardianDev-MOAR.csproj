@@ -25,6 +25,17 @@
 
     <OutputPath>bin\$(Configuration)\$(ProjectName)\$(AssemblyName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+
+    <!--
+      Oldest SPT 5.0.x release whose API this build targets. SPT's mod loader
+      rejects a mod when the SPTarkov.Server.Core reference recorded in its
+      assembly is newer than the running server, so the build compiles
+      against copies of the installed SPT assemblies version-stamped with a
+      version the server reports (5.0.0.0) instead of the installed hotfix
+      (e.g. 5.0.1.0). That lets one DLL load on any 5.0.x server.
+    -->
+    <SptRefAssemblyVersion Condition="'$(SptRefAssemblyVersion)' == ''">5.0.0.0</SptRefAssemblyVersion>
+    <SptRefPath>$(MSBuildProjectDirectory)\obj\$(Configuration)\$(TargetFramework)\SptReferences\</SptRefPath>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -33,19 +44,20 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
 
-  <!-- Server assemblies are provided by the installed SPT 4.1.6 server;
-       they must not be copied next to the mod DLL. -->
+  <!-- Server assemblies are provided by the installed SPT 5.0.x server;
+       they must not be copied next to the mod DLL. The SPTarkov.* references
+       point at version-stamped copies produced by PrepareSptReferences. -->
   <ItemGroup>
     <Reference Include="SPTarkov.Server.Core">
-      <HintPath>$(SptRuntimePath)\SPTarkov.Server.Core.dll</HintPath>
+      <HintPath>$(SptRefPath)SPTarkov.Server.Core.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="SPTarkov.Common">
-      <HintPath>$(SptRuntimePath)\SPTarkov.Common.dll</HintPath>
+      <HintPath>$(SptRefPath)SPTarkov.Common.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="SPTarkov.DI">
-      <HintPath>$(SptRuntimePath)\SPTarkov.DI.dll</HintPath>
+      <HintPath>$(SptRefPath)SPTarkov.DI.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="SemanticVersioning">
@@ -53,6 +65,52 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <!--
+    Generates the version-stamped SPTarkov.* reference copies in $(SptRefPath).
+    Only the assembly version (and the SPTarkov.* versions it references) is
+    rewritten; the API surface is the installed SPT 5.0.x one.
+  -->
+  <UsingTask TaskName="VersionSptReference" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <InputPath ParameterType="System.String" Required="true" />
+      <OutputPath ParameterType="System.String" Required="true" />
+      <ReferenceVersion ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Reference Include="$(SptRuntimePath)\Mono.Cecil.dll" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+        var version = System.Version.Parse(ReferenceVersion);
+        var assembly = Mono.Cecil.AssemblyDefinition.ReadAssembly(InputPath);
+        assembly.Name.Version = version;
+        foreach (var reference in assembly.MainModule.AssemblyReferences)
+        {
+            if (reference.Name.StartsWith("SPTarkov."))
+            {
+                reference.Version = version;
+            }
+        }
+        assembly.Write(OutputPath);
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="PrepareSptReferences"
+          BeforeTargets="ResolveAssemblyReferences"
+          Inputs="$(SptRuntimePath)\SPTarkov.Server.Core.dll;$(SptRuntimePath)\SPTarkov.Common.dll;$(SptRuntimePath)\SPTarkov.DI.dll;$(MSBuildProjectFullPath)"
+          Outputs="$(SptRefPath)SPTarkov.Server.Core.dll;$(SptRefPath)SPTarkov.Common.dll;$(SptRefPath)SPTarkov.DI.dll">
+    <MakeDir Directories="$(SptRefPath)" />
+    <VersionSptReference InputPath="$(SptRuntimePath)\SPTarkov.Server.Core.dll" OutputPath="$(SptRefPath)SPTarkov.Server.Core.dll" ReferenceVersion="$(SptRefAssemblyVersion)" />
+    <VersionSptReference InputPath="$(SptRuntimePath)\SPTarkov.Common.dll" OutputPath="$(SptRefPath)SPTarkov.Common.dll" ReferenceVersion="$(SptRefAssemblyVersion)" />
+    <VersionSptReference InputPath="$(SptRuntimePath)\SPTarkov.DI.dll" OutputPath="$(SptRefPath)SPTarkov.DI.dll" ReferenceVersion="$(SptRefAssemblyVersion)" />
+    <Message Importance="High" Text="Prepared SPT $(SptRefAssemblyVersion) reference assemblies in $(SptRefPath)" />
+  </Target>
+
+  <Target Name="CleanSptReferences" AfterTargets="Clean">
+    <RemoveDir Directories="$(SptRefPath)" />
+  </Target>
 
   <!-- Mod configuration shipped inside the mod folder -->
   <ItemGroup>
